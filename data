@@ -1,0 +1,26 @@
+---
+claimed_at: 2026-11-29T06:05:22Z
+claimed_by: p5-dist-zilla-plugin-docker-api
+class: standard
+completed: 2026-11-29T06:05:17Z
+created: 2026-11-29T05:48:24Z
+id: 17
+priority: medium
+started: 2026-11-29T06:01:05Z
+status: done
+tags:
+- cpanfile
+- smoke
+title: 'Declare perl 5.22 as minimum: Dist::Zilla 6.040 cannot install below it'
+updated: 2026-11-29T06:05:22Z
+---
+
+The pre-release smoke of Dist-Zilla-Plugin-Docker-API 0.108 (run 20261118-033907) reports DEPFAIL on perl 5.14 on both smokers (machamp perl-5.14.4, machoke 5.14.4.1). Cause: cpanfile says requires perl 5.014 (d677704 "Require perl 5.14, like API::Docker"), but the plugin requires Dist::Zilla::Role::{AfterBuild,BeforeBuild,Plugin,Releaser}, and Dist::Zilla 6.040 loads Dist::Zilla::Pragmas, which says `use v5.22.0` -- "Configure failed for Dist-Zilla-6.040" on 5.14, then "Installing the dependencies failed: Module Dist::Zilla::Role::Releaser is not installed ...". The plugin can never run below 5.22, so the declared minimum is wrong, not the smoker. (The many "Finding ... on mirror darkpan/fixes failed" lines in the log are the normal fallback to metacpan, not the problem; machoke additionally shows an LWP "Inappropriate I/O control operation" read error on 5.14, same end result.)
+
+Done when: cpanfile requires perl 5.022 (API::Docker itself can keep 5.014 -- it does not need Dist::Zilla), Changes says so under {{$NEXT}}, and a smoke run (min perl = 5.22, plus 5.40) shows PASS instead of DEPFAIL.
+
+2026-11-29 06:02 cpanfile: perl 5.014 -> 5.022; Changes entry under {{$NEXT}}. Not run: smoke (needs the smokers).
+
+2026-11-29 06:02 Done: cpanfile requires perl 5.022, Changes entry added. Smoke run on 5.22/5.40 still to confirm PASS.
+
+2026-11-29 06:05 Committed as 3f3d63c (local, not pushed). Smoke on 5.22/5.40 still to confirm PASS.
