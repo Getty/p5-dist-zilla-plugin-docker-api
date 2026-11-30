@@ -1,6 +1,6 @@
 package Dist::Zilla::Plugin::Docker::API::Client;
 # ABSTRACT: Thin adapter around API::Docker
-our $VERSION = '0.108';
+our $VERSION = '0.109';
 use Moo;
 use Archive::Tar;
 use Archive::Tar::Constant ();
