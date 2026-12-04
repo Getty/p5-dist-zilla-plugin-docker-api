@@ -1,0 +1,33 @@
+---
+claimed_at: 2026-12-04T09:15:51Z
+claimed_by: ct-1204
+class: standard
+completed: 2026-12-04T09:15:51Z
+created: 2026-12-04T08:44:56Z
+id: 18
+priority: high
+started: 2026-12-04T09:15:51Z
+status: done
+tags:
+- cpantesters
+- tests
+title: '0.108 CPAN Testers: symlink targets with backslashes in the build context
+  tar on Windows'
+updated: 2026-12-04T09:15:51Z
+---
+
+Dist::Zilla::Plugin::Docker::API 0.108 on CPAN Testers (2026-12-04): 2 FAIL (Windows, perl 5.42.3), 97 PASS. One cause.
+
+t/80-build-context-tar.t: "symlink keeps its target" got 'bin\entry.sh', expected 'bin/entry.sh'; "dangling symlink keeps its target" got 'does\not\exist', expected 'does/not/exist'. readlink on Windows hands back the target with backslashes, and the build context tar carries it as is. A Docker build context is read on Linux, so a link target in the tar uses '/'. Fix it where the tar entry is written (lib), and pin it with a test that does not need Windows (for example a backslash target as input).
+
+Sample reports (GUID): 26c73484-ed32-11f1-838c-a56525372d7a, 2b903eb6-ed32-11f1-838c-a56525372d7a.
+
+Done: lib writes '/' in link targets on every platform, test red before; full suite green; Changes entry.
+
+2026-12-04 08:50 WIP: Beide FAIL-Berichte gelesen. Die Karte nennt eine Ursache, es sind zwei. (1) perl 5.42.3/Win32 (2b903eb6): readlink liefert 'bin\entry.sh', _create_tar schreibt das als linkname in den Tar. (2) perl 5.24.4/Win32 (26c73484): t/80 stirbt in Zeile 26 mit 'The symlink function is unimplemented' -- symlink/readlink gibt es auf Win32 erst ab perl 5.34 (perl5340delta), davor wirft symlink eine Ausnahme statt false zurückzugeben; der Skip-Pfad des Tests greift deshalb nie. Ursache 1 = lib-Fix, Ursache 2 = Testkorrektur (Plattform-Skip, genau bei 'symlink nicht implementiert').
+
+2026-12-04 08:50 Entscheidung (Ursache 1): Backslash -> '/' nur bei $^O eq 'MSWin32', nicht auf jeder Plattform. Grund: ausserhalb Windows ist '\' ein gewöhnliches Dateinamenzeichen; ein Linux-Link auf 'a\b' zeigt auf die Datei 'a\b' und würde bei unbedingter Umwandlung umgebogen. Der Tar trägt damit auf jeder Plattform '/' als Trenner. Test ohne Windows: Link mit Ziel 'does\not\exist', _create_tar unter local $^O = 'MSWin32' (Archive::Tar prüft $^O nur zur Compile-Zeit) -> 'does/not/exist'; nativ ausserhalb Windows bleibt das Ziel unverändert (Test 14, rot gegen eine unbedingte Umwandlung). Gegen altes lib rot: got 'does\not\exist' -- dieselbe Meldung wie im Bericht.
+
+2026-12-04 08:55 Ursache 1 (5.42.3/Win32, Backslash im linkname) behoben: Commit 83e5b3f auf ct-1204. Neuer Test in t/80 gegen altes lib rot (got 'does\not\exist'), prove -lr t/ grün (Files=21, Tests=138). Changes-Eintrag unter {{$NEXT}}. Weiter mit Ursache 2 (5.24.4/Win32, symlink nicht implementiert).
+
+2026-12-04 09:03 Ursache 2 (5.24.4/Win32, 'The symlink function is unimplemented') behoben als Plattform-Skip, genau bei dieser Bedingung: Commit 5d5880f auf ct-1204. Das erste symlink in t/80 läuft im eval; stirbt es, werden die 8 Symlink-Prüfungen mit Grund 'this perl has no symlink(): The symlink function is unimplemented' übersprungen. Vorher rot belegt per CORE::GLOBAL::symlink, das wie perl < 5.34 auf Win32 stirbt: Wstat 512, Tests 0, kein Plan (Form des Berichts); danach PASS. Reine Testkorrektur, kein Changes-Eintrag. prove -lr t/ grün (Files=21, Tests=138, offline). Für den Smoke: Windows-perl < 5.34 und >= 5.34 mit Symlink-Recht.
