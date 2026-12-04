@@ -309,9 +309,14 @@ sub _create_tar {
         my %opt  = ( mode => $stat[2] & 07777, mtime => $stat[9] );
 
         if (-l $entry->stringify) {
+            # A tar separates path components with '/'. readlink on Windows
+            # answers with '\', which is a separator only there -- anywhere
+            # else it is part of a file name and stays.
+            my $target = readlink $entry->stringify;
+            $target =~ tr{\\}{/} if $^O eq 'MSWin32';
             $tar->add_data($name, '', {
                 %opt, type => Archive::Tar::Constant::SYMLINK(),
-                linkname => readlink($entry->stringify),
+                linkname => $target,
             });
         }
         elsif (-d _) {

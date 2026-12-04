@@ -26,6 +26,8 @@ my $symlink_skip;
 if (symlink 'bin/entry.sh', $ctx->child('link.sh')->stringify) {
     symlink 'does/not/exist', $ctx->child('dangling')->stringify
         or $symlink_skip = "cannot create a symlink: $!";
+    symlink 'does\not\exist', $ctx->child('backslash')->stringify
+        or $symlink_skip = "cannot create a symlink: $!";
 }
 else {
     $symlink_skip = "cannot create a symlink: $!";
@@ -36,10 +38,14 @@ my $client = Dist::Zilla::Plugin::Docker::API::Client->new(
     logger_fatal => sub { die @_ },
 );
 
-my $tarref = $client->_create_tar("$ctx");
-open my $fh, '<', $tarref or die $!;
-my $tar = Archive::Tar->new($fh);
-my %entry = map { my $n = $_->full_path; $n =~ s{/\z}{}; ($n => $_) } $tar->get_files;
+sub tar_entries {
+    my ($tarref) = @_;
+    open my $fh, '<', $tarref or die $!;
+    my $tar = Archive::Tar->new($fh);
+    return map { my $n = $_->full_path; $n =~ s{/\z}{}; ($n => $_) } $tar->get_files;
+}
+
+my %entry = tar_entries($client->_create_tar("$ctx"));
 
 ok $entry{'Dockerfile'}, 'Dockerfile is in the context';
 ok $entry{'.dockerignore'}, 'top-level dotfile is kept';
@@ -54,7 +60,7 @@ ok !$entry{'bin/entry.sh'}->is_symlink, 'executable is a regular file';
 is $entry{'bin/entry.sh'}->get_content, "#!/bin/sh\necho hi\n", 'content intact';
 
 SKIP: {
-    skip $symlink_skip, 6 if $symlink_skip;
+    skip $symlink_skip, 7 if $symlink_skip;
 
     ok $entry{'link.sh'}, 'symlink is in the context';
     ok $entry{'link.sh'}->is_symlink, 'symlink is stored as a symlink entry';
@@ -63,6 +69,19 @@ SKIP: {
     ok $entry{'dangling'}, 'dangling symlink is in the context';
     ok $entry{'dangling'}->is_symlink, 'dangling symlink is a symlink entry';
     is $entry{'dangling'}->linkname, 'does/not/exist', 'dangling symlink keeps its target';
+
+    # readlink on Windows answers with '\' between the components; the tar
+    # carries '/'. Read here as Windows reads it, on any platform.
+    my %win = do { local $^O = 'MSWin32'; tar_entries($client->_create_tar("$ctx")) };
+    is $win{'backslash'}->linkname, 'does/not/exist',
+        'a link target read on Windows is stored with / between the components';
+}
+
+SKIP: {
+    skip $symlink_skip, 1 if $symlink_skip;
+    skip 'a backslash is a path separator on Windows', 1 if $^O eq 'MSWin32';
+    is $entry{'backslash'}->linkname, 'does\not\exist',
+        'a backslash outside Windows is part of the file name and stays';
 }
 
 ok $entry{'empty'}, 'empty directory is in the context';
