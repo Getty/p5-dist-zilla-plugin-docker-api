@@ -22,8 +22,14 @@ $ctx->child('empty')->mkpath;
 
 # Windows without the right to create symbolic links (the default there) and
 # file systems without them cannot make the symlinks: those checks are skipped.
+# perl before 5.34 on Windows has no symlink() at all and dies instead of
+# returning false, hence the eval.
 my $symlink_skip;
-if (symlink 'bin/entry.sh', $ctx->child('link.sh')->stringify) {
+my $linked = eval { symlink 'bin/entry.sh', $ctx->child('link.sh')->stringify };
+if (!defined $linked) {
+    $symlink_skip = 'this perl has no symlink(): '.($@ =~ s/ at .*//sr);
+}
+elsif ($linked) {
     symlink 'does/not/exist', $ctx->child('dangling')->stringify
         or $symlink_skip = "cannot create a symlink: $!";
     symlink 'does\not\exist', $ctx->child('backslash')->stringify
