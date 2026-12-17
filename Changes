@@ -1,4 +1,5 @@
 {{$NEXT}}
+  - Requires API::Docker 0.007, the version tested together with this one.
   - On Windows a symlink in the build context now points where it did in
     the build root: its target goes into the tar with "/" between the
     components instead of the "\" that readlink returns there.
